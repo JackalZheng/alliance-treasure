@@ -1,257 +1,589 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>聯盟寶藏 輔助查詢</title>
-<script src="https://cdn.tailwindcss.com"></script>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>聯盟寶藏助手 v7</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e293b'/%3E%3Crect x='10' y='20' width='44' height='30' rx='6' fill='%23d97706' stroke='%23fbbf24' stroke-width='3'/%3E%3Crect x='10' y='20' width='44' height='12' rx='4' fill='%23f59e0b'/%3E%3Crect x='27' y='26' width='10' height='12' rx='2' fill='%23fef3c7' stroke='%2392400e' stroke-width='2'/%3E%3C/svg%3E">
 <style>
-body{background:#1e1033;color:#eee}
-.grid10{display:grid;grid-template-columns:repeat(10,1fr);gap:2px}
-.cell{aspect-ratio:1;background:#3a1f6b;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:clamp(12px,3.5vw,20px);cursor:pointer;user-select:none}
-.cell.k{background:#6b4fa8}
-.thumb{cursor:pointer;border:2px solid transparent;border-radius:6px}
-.thumb.sel{border-color:#facc15}
-.btn{background:#7c3aed;padding:.35rem .7rem;border-radius:.4rem;font-size:.85rem}
-.btn2{background:#4b5563;padding:.35rem .7rem;border-radius:.4rem;font-size:.85rem}
-#pop{position:fixed;z-index:50;background:#2d1b4e;border:1px solid #a78bfa;border-radius:8px;padding:6px;display:none;grid-template-columns:repeat(3,auto);gap:4px}
-#pop button{padding:4px 8px;background:#4c1d95;border-radius:5px;font-size:14px}
-canvas{max-width:100%}
-.panel{background:#2a1748;border-radius:10px;padding:10px;margin-bottom:10px}
-</style></head><body class="p-2 md:p-4">
-<h1 class="text-xl font-bold mb-2">🎃 聯盟寶藏 輔助查詢</h1>
-<div class="md:flex md:gap-4">
-<div class="md:w-1/2">
- <div class="panel">
-  <h2 class="font-bold">① 圖庫匯入</h2>
-  <div class="flex flex-wrap gap-2 my-2 text-sm">
-   <label class="btn cursor-pointer">選擇圖片<input id="files" type="file" multiple accept="image/*" class="hidden"></label>
-   <label class="btn cursor-pointer">選擇資料夾<input id="folder" type="file" webkitdirectory multiple class="hidden"></label>
-   <button class="btn2" id="clearDb">清除圖庫</button>
-  </div>
-  <div class="w-full bg-gray-700 h-3 rounded"><div id="bar" class="bg-yellow-400 h-3 rounded" style="width:0"></div></div>
-  <div id="status" class="text-sm mt-1">載入中…</div>
-  <div id="bgBox" class="text-xs mt-2 p-1 rounded" style="background:#0003">底色：<span id="bgMode"></span>
-    <button class="btn2" data-pre="purple">紫</button><button class="btn2" data-pre="brown">褐</button><button class="btn2" data-pre="green">綠棋盤</button>
-    <input type="color" id="bgPick" value="#391776" style="width:28px;height:20px;vertical-align:middle"> <button class="btn2" id="bgAdd">加入</button>
-    <button class="btn2" id="bgEye">🎯 點樣本圖取色</button> <button class="btn2" id="bgAuto">自動</button> <button class="btn2" id="bgApply">套用並重算</button>
-    <span id="bgSw"></span></div>
- </div>
- <div class="panel">
-  <h2 class="font-bold">② 目前盤面（點格子設定圖案）</h2>
-  <p class="text-xs text-gray-300">代號表示「這一格屬於哪種圖案」，只看到圖案的一部分也算。</p>
-  <div id="board" class="grid10 my-2"></div>
-  <div class="flex flex-wrap gap-2 text-sm">
-   <button class="btn2" id="clearBoard">清除盤面</button>
-   <label class="btn cursor-pointer">上傳目前盤面截圖自動判讀<input id="cur" type="file" accept="image/*" class="hidden"></label>
-  </div>
- </div>
- <details class="panel"><summary class="font-bold cursor-pointer">⚙️ 校正與標記（第一次使用請做）</summary>
-  <p class="text-xs my-1">1. 調整格線位置（比例），使格線對齊盤面。2. 選代號後點樣本圖上的格子加入「原型」，每種圖案標幾格（含各種部位），空白格可自動判斷。截圖中的南瓜格可標成 ?。</p>
-  <div class="text-xs mb-1">圖片尺寸群組：<select id="sizeSel" class="text-black"></select> <button class="btn2" id="calFile">用原圖檢查格線</button> <span class="text-gray-300">（改校正後需清除並重新匯入該尺寸的圖）</span></div>
-  <div class="grid grid-cols-2 gap-1 text-xs">
-   <label>左 <input id="cx0" type="number" step="0.001" class="text-black w-20"></label>
-   <label>右 <input id="cx1" type="number" step="0.001" class="text-black w-20"></label>
-   <label>上 <input id="cy0" type="number" step="0.001" class="text-black w-20"></label>
-   <label>下 <input id="cy1" type="number" step="0.001" class="text-black w-20"></label>
-  </div>
-  <div class="flex flex-wrap gap-1 my-2 text-sm" id="labCodes"></div>
-  <div class="text-xs mb-1">樣本圖：<select id="sampleSel" class="text-black max-w-[60%]"></select> <button class="btn2" id="undoProto">復原上一個</button> <label><input type="checkbox" id="showMask"> 顯示底色遮罩</label></div>
-  <canvas id="calib"></canvas>
-  <div id="protoInfo" class="text-xs my-1"></div>
-  <div class="flex flex-wrap gap-2 text-sm">
-   <button class="btn2" id="expP">匯出校正/原型 JSON</button>
-   <label class="btn2 cursor-pointer">匯入 JSON<input id="impP" type="file" accept=".json" class="hidden"></label>
-   <button class="btn2" id="expG">匯出全部代號格 JSON</button>
-   <button class="btn2" id="resetP">清除原型</button>
-  </div>
- </details>
-</div>
-<div class="md:w-1/2">
- <div class="panel">
-  <h2 class="font-bold">③ 符合的候選解答：<span id="cnt">0</span></h2>
-  <div id="cands" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-5 gap-1 max-h-72 overflow-auto mt-2"></div>
- </div>
- <div class="panel">
-  <h2 class="font-bold">④ 預覽與對照 <label class="text-sm font-normal ml-2">疊加透明度 <input id="op" type="range" min="0" max="1" step="0.1" value="0.8"></label></h2>
-  <div id="pvName" class="text-xs"></div>
-  <canvas id="pv"></canvas>
-  <div id="pvGrid" class="grid10 mt-2 text-xs"></div>
- </div>
-</div></div>
-<div id="pop"></div>
-<script>
-const CODES=[['?','❔','未翻開'],['E','⬛','空白'],['A','🔱','箭矢'],['K','🗝️','鑰匙'],['C','🧰','寶箱'],['W','👑','皇冠'],['G','🎲','齒輪骰子'],['H','⚓','錨'],['B','🏹','弓']];
-const ICON=Object.fromEntries(CODES.map(c=>[c[0],c[1]]));
-const COLS=10,ROWS=12;
-const DEF={x0:0.0507,x1:0.9516,y0:0.2810,y1:0.7805};
-let calMap=JSON.parse(localStorage.getItem('calMap')||'null')||{};{const o=JSON.parse(localStorage.getItem('cal')||'null');if(o&&!calMap['868x1886'])calMap['868x1886']=o}
-let calSize='868x1886';let cal=calMap[calSize]||{...DEF};
-function calFor(W,H){return calMap[W+'x'+H]||calMap['*']||DEF}
-function saveCal(){calMap[calSize]={...cal};localStorage.setItem('calMap',JSON.stringify(calMap))}
-let protos=JSON.parse(localStorage.getItem('protos')||'[]'); // {c,f}
-let images=[]; // {id,name,thumb,feats:Float32Array[120*FD] as array}
-let board=JSON.parse(localStorage.getItem('board')||'null')||Array(120).fill('?');
-let labCode='A',sel=null;
-const $=id=>document.getElementById(id);
-// ---------- IndexedDB
-let db;function openDb(){return new Promise((r,j)=>{const q=indexedDB.open('treasure',1);q.onupgradeneeded=()=>q.result.createObjectStore('img',{keyPath:'id'});q.onsuccess=()=>{db=q.result;r()};q.onerror=j})}
-function tx(m){return db.transaction('img',m).objectStore('img')}
-function dbAll(){return new Promise(r=>{const q=tx('readonly').getAll();q.onsuccess=()=>r(q.result)})}
-function dbPut(o){return new Promise(r=>{const q=tx('readwrite').put(o);q.onsuccess=r;q.onerror=r})}
-// ---------- features
-let userBg=JSON.parse(localStorage.getItem('userBg')||'[]');
-const BG_PRE={purple:[[57,23,118]],brown:[[128,56,35],[150,70,40]],green:[[52,92,40],[70,112,52]]};
-function bgKey(){return userBg.length?userBg.map(c=>c.map(Math.round).join(',')).join(';'):'auto'}
-let FEATURE_VERSION='3|'+bgKey();const FG_MIN=0.06;
-// theme-agnostic background: dominant coarse colour bins of the board crop (covers checkerboard shades + grid lines)
-function bgColor(d){return userBg.length?userBg.map(c=>[...c]):autoBg(d)}
-function autoBg(d){const h=new Map();let tot=0;
-  for(let i=0;i<d.length;i+=8){const k=(d[i]>>4)<<8|(d[i+1]>>4)<<4|(d[i+2]>>4);let e=h.get(k);if(!e){e=[0,0,0,0];h.set(k,e)}e[0]++;e[1]+=d[i];e[2]+=d[i+1];e[3]+=d[i+2];tot++}
-  const top=[...h.values()].sort((a,b)=>b[0]-a[0]);const cs=[];
-  for(const e of top.slice(0,6)){if(e[0]<tot*0.03)break;const c=[e[1]/e[0],e[2]/e[0],e[3]/e[0]];
-    if(!cs.some(o=>cd2(o,c)<24*24))cs.push(c);if(cs.length>=3)break}
-  if(!cs.length)cs.push([57,23,118]);return cs}
-function cd2(a,b){const x=a[0]-b[0],y=a[1]-b[1],z=a[2]-b[2];return x*x+y*y+z*z}
-function bgThr(c){const mx=Math.max(...c),mn=Math.min(...c);// brown/orange theme -> tighter (chest & bow wood are brown)
-  return (c[0]>=c[1]&&c[1]>=c[2]&&mx-mn>40)?26:40}
-// local shades from a cell's border ring (only pixels already near a global centre)
-function localCenters(d,W,x0,y0,x1,y1,cs){const acc=cs.map(()=>[0,0,0,0]);
-  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){if(y>y0+2&&y<y1-3&&x>x0+2&&x<x1-3)continue;const i=(y*W+x)*4,p=[d[i],d[i+1],d[i+2]];
-    cs.forEach((c,j)=>{if(cd2(p,c)<(bgThr(c)*1.3)**2){acc[j][0]++;acc[j][1]+=p[0];acc[j][2]+=p[1];acc[j][3]+=p[2]}})}
-  return cs.map((c,j)=>acc[j][0]>8?[acc[j][1]/acc[j][0],acc[j][2]/acc[j][0],acc[j][3]/acc[j][0]]:c)}
-function flatAt(d,W,H,x,y){const i=(y*W+x)*4,j=(y*W+Math.min(W-1,x+2))*4,k=(Math.min(H-1,y+2)*W+x)*4;
-  return Math.abs(d[i]-d[j])+Math.abs(d[i+1]-d[j+1])+Math.abs(d[i+2]-d[j+2])+Math.abs(d[i]-d[k])+Math.abs(d[i+1]-d[k+1])+Math.abs(d[i+2]-d[k+2])<60}
-function isBg(r,g,b,cs){for(const c of cs){const t=bgThr(c);if(cd2([r,g,b],c)<t*t)return true}return false}
-function hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
-  if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360}return [h,mx?d/mx:0,mx]}
-function boardFeatures(cv){const W=cv.width,H=cv.height,d=cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
-  const gc=bgColor(d),cw=W/COLS,ch=H/ROWS,out=[];
-  for(let r=0;r<ROWS;r++)for(let k=0;k<COLS;k++){const x0=Math.round(k*cw+cw*.1),x1=Math.round((k+1)*cw-cw*.1),y0=Math.round(r*ch+ch*.1),y1=Math.round((r+1)*ch-ch*.1);
-    const lc=localCenters(d,W,Math.round(k*cw),Math.round(r*ch),Math.round((k+1)*cw),Math.round((r+1)*ch),gc),bg=[...lc,...gc];let n=0,fg=0,s=[0,0,0],s2=[0,0,0];const hh=new Array(12).fill(0),vh=new Array(6).fill(0),sh=new Array(16).fill(0),shn=new Array(16).fill(0);
-    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=(y*W+x)*4,R=d[i],G=d[i+1],B=d[i+2];n++;
-      const q=Math.min(3,Math.floor((y-y0)/(y1-y0)*4))*4+Math.min(3,Math.floor((x-x0)/(x1-x0)*4));shn[q]++;
-      if(isBg(R,G,B,bg)&&flatAt(d,W,H,x,y))continue;fg++;sh[q]++;s[0]+=R;s[1]+=G;s[2]+=B;s2[0]+=R*R;s2[1]+=G*G;s2[2]+=B*B;
-      const [h,sat,v]=hsv(R,G,B);if(sat<0.18)hh[11]++;else hh[Math.min(10,Math.floor(h/360*11))]++;vh[Math.min(5,Math.floor(v*6))]++}
-    const f={ratio:fg/n,mean:[0,0,0],std:[0,0,0],hue:hh,val:vh,shape:sh.map((v,i)=>v/(shn[i]||1))};
-    if(fg){for(let c=0;c<3;c++){const m=s[c]/fg;f.mean[c]=m/255;f.std[c]=Math.sqrt(Math.max(0,s2[c]/fg-m*m))/255}
-      f.hue=hh.map(v=>v/fg);f.val=vh.map(v=>v/fg)}
-    out.push([f.ratio,...f.mean,...f.std,...f.hue,...f.val,...f.shape].map(v=>Math.round(v*1000)/1000))}
-  return out}
-// vector layout: 0 ratio |1-3 mean |4-6 std |7-18 hue |19-24 val |25-40 shape
-const WTS=[2,...Array(3).fill(2),...Array(3).fill(1),...Array(12).fill(1.5),...Array(6).fill(1),...Array(16).fill(0.6)];
-function heur(f){return f[0]<FG_MIN?'E':null}
-function dist(a,b){let s=0;for(let i=0;i<a.length;i++){const d=a[i]-b[i];s+=WTS[i]*d*d}return s}
-function classify(f){const h=heur(f);if(!protos.length)return h||'?';
-  let best=[];for(const p of protos){const d=dist(f,p.f);best.push([d,p.c])}best.sort((a,b)=>a[0]-b[0]);
-  if(h)return 'E';
-  const k=best.slice(0,3),v={};k.forEach(([d,c],i)=>v[c]=(v[c]||0)+1/(1+d)*(i?1:1.5));
-  return Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0]}
-function reclassAll(){for(const im of images)im.codes=im.feats.map(classify);filter();if(sel)preview(sel)}
-// ---------- import
-function loadImg(file){return new Promise((r,j)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{r(i);URL.revokeObjectURL(u)};i.onerror=j;i.src=u})}
-function imgCtx(img){const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);return x}
-function cropCanvas(ctx,W,H,w){const cal=calFor(W,H),c=document.createElement('canvas'),sw=(cal.x1-cal.x0)*W,sh=(cal.y1-cal.y0)*H;c.width=w;c.height=Math.round(w*sh/sw);c.getContext('2d',{willReadFrequently:true}).drawImage(ctx.canvas,cal.x0*W,cal.y0*H,sw,sh,0,0,c.width,c.height);return c}
-function makeThumb(ctx,W,H,w){const cal=calFor(W,H),c=document.createElement('canvas'),sw=(cal.x1-cal.x0)*W,sh=(cal.y1-cal.y0)*H;c.width=w;c.height=Math.round(w*sh/sw);c.getContext('2d').drawImage(ctx.canvas,cal.x0*W,cal.y0*H,sw,sh,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.7)}
-async function importFiles(list){const fs=[...list].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp)$/i.test(f.name));
-  let n=0;for(const f of fs){const id=f.name+'_'+f.size;if(images.find(x=>x.id===id)){n++;continue}
-    try{const img=await loadImg(f);const ctx=imgCtx(img),W=img.naturalWidth,H=img.naturalHeight;
-      if(!sizes.has(W+'x'+H)){sizes.add(W+'x'+H);fillSizes()}const o={id,name:f.name,size:W+'x'+H,thumb:makeThumb(ctx,W,H,120),big:makeThumb(ctx,W,H,400),fv:FEATURE_VERSION,feats:boardFeatures(cropCanvas(ctx,W,H,400))};
-      await dbPut(o);o.codes=o.feats.map(classify);images.push(o)}catch(e){console.warn(e)}
-    n++;$('bar').style.width=(n/fs.length*100)+'%';$('status').textContent=`處理中 ${n}/${fs.length}`;
-    if(n%5===0)await new Promise(r=>setTimeout(r,0))}
-  $('status').textContent=`圖庫共 ${images.length} 張`;fillSamples();filter()}
-$('files').onchange=e=>importFiles(e.target.files);$('folder').onchange=e=>importFiles(e.target.files);
-$('clearDb').onclick=async()=>{if(!confirm('確定清除圖庫？'))return;tx('readwrite').clear();images=[];sel=null;$('status').textContent='圖庫共 0 張';fillSamples();filter()};
-// ---------- board
-const pop=$('pop');let popIdx=-1;
-pop.innerHTML=CODES.map(c=>`<button data-c="${c[0]}">${c[1]} ${c[2]}</button>`).join('');
-pop.onclick=e=>{const c=e.target.closest('button')?.dataset.c;if(c&&popIdx>=0){board[popIdx]=c;saveBoard()}pop.style.display='none'};
-document.addEventListener('click',e=>{if(!pop.contains(e.target)&&!e.target.classList.contains('bc'))pop.style.display='none'});
-function renderBoard(){$('board').innerHTML=board.map((c,i)=>`<div class="cell bc ${c!=='?'?'k':''}" data-i="${i}">${c==='?'?'':ICON[c]}</div>`).join('')}
-$('board').onclick=e=>{const el=e.target.closest('.bc');if(!el)return;popIdx=+el.dataset.i;const r=el.getBoundingClientRect();pop.style.display='grid';
-  pop.style.left=Math.min(r.left,innerWidth-240)+'px';pop.style.top=Math.min(r.bottom+4,innerHeight-130)+'px'};
-function saveBoard(){localStorage.setItem('board',JSON.stringify(board));renderBoard();filter();if(sel)preview(sel)}
-$('clearBoard').onclick=()=>{board=Array(120).fill('?');saveBoard()};
-$('cur').onchange=async e=>{const f=e.target.files[0];if(!f)return;const img=await loadImg(f),ctx=imgCtx(img);
-  const fe=boardFeatures(cropCanvas(ctx,img.naturalWidth,img.naturalHeight,400));
-  board=fe.map(f=>{
-    const c=classify(f);if(protos.some(p=>p.c==='?'))return c;
-    // 南瓜格：前景多（淺紫磚）且含橘色
-    if(f[0]>0.6&&(f[7]+f[8])>0.08)return '?';return c});
-  saveBoard();e.target.value=''};
-// ---------- filter / preview
-function filter(){const known=board.map((c,i)=>[c,i]).filter(x=>x[0]!=='?');
-  const res=images.filter(im=>known.every(([c,i])=>im.codes[i]===c));$('cnt').textContent=`${res.length} / ${images.length}`;
-  $('cands').innerHTML=res.slice(0,300).map(im=>`<img class="thumb ${sel===im?'sel':''}" data-id="${im.id}" src="${im.thumb}" title="${im.name}">`).join('')+(res.length>300?'<div class="text-xs">僅顯示前300張</div>':'')}
-$('cands').onclick=e=>{const id=e.target.dataset?.id;if(!id)return;sel=images.find(x=>x.id===id);preview(sel);filter()};
-$('op').oninput=()=>sel&&preview(sel);
-function preview(im){const c=$('pv'),x=c.getContext('2d'),i=new Image();i.onload=()=>{c.width=i.width;c.height=i.height;x.drawImage(i,0,0);
-  const cw=c.width/COLS,ch=c.height/ROWS;x.globalAlpha=+$('op').value;x.lineWidth=3;
-  board.forEach((b,k)=>{if(b==='?')return;const ok=im.codes[k]===b;x.strokeStyle=ok?'#22c55e':'#ef4444';x.strokeRect(k%COLS*cw+2,Math.floor(k/COLS)*ch+2,cw-4,ch-4)});x.globalAlpha=1};i.src=im.big;
-  $('pvName').textContent=im.name;$('pvGrid').innerHTML=im.codes.map((c,k)=>`<div class="cell" style="font-size:11px;${board[k]!=='?'?(board[k]===c?'outline:2px solid #22c55e':'outline:2px solid #ef4444'):''}">${ICON[c]}</div>`).join('')}
-// ---------- calibration
-['x0','x1','y0','y1'].forEach(k=>{const el=$('c'+k);el.value=cal[k];el.oninput=()=>{cal[k]=+el.value;saveCal();drawCalib()}});
-$('labCodes').innerHTML=CODES.map(c=>`<button class="btn2" data-c="${c[0]}">${c[1]}${c[2]}</button>`).join('');
-$('labCodes').onclick=e=>{const c=e.target.closest('button')?.dataset.c;if(c){labCode=c;markLab()}};
-function markLab(){[...$('labCodes').children].forEach(b=>b.style.background=b.dataset.c===labCode?'#7c3aed':'')}
-let sampleFile=null,sampleCtx=null;
-function fillSamples(){$('sampleSel').innerHTML='<option value="">（請先匯入圖片）</option>'+images.slice(0,600).map(im=>`<option value="${im.id}">${im.name}</option>`).join('')}
-// sample uses full-res original? we only store crops; let user pick original file for calibration
-$('sampleSel').onchange=()=>drawCalib();$('showMask').onchange=()=>drawCalib();
-const pick=document.createElement('input');pick.type='file';pick.accept='image/*';
-async function drawCalib(){const c=$('calib'),x=c.getContext('2d');const id=$('sampleSel').value;
-  if(sampleCtx&&!id){}
-  let src=sampleCtx?sampleCtx.canvas:null;
-  if(id){const im=images.find(z=>z.id===id);const i=new Image();await new Promise(r=>{i.onload=r;i.src=im.big});
-    c.width=i.width;c.height=i.height;x.drawImage(i,0,0);c._mode='crop';c._im=im;
-    if($('showMask').checked){const id2=x.getImageData(0,0,c.width,c.height),d=id2.data,W=c.width,H=c.height,gc=bgColor(d),cw=W/COLS,ch=H/ROWS,m=new Uint8Array(W*H);
-      for(let r=0;r<ROWS;r++)for(let k=0;k<COLS;k++){const X0=Math.round(k*cw),Y0=Math.round(r*ch),X1=Math.round((k+1)*cw),Y1=Math.round((r+1)*ch),bg=[...localCenters(d,W,X0,Y0,X1,Y1,gc),...gc];
-        for(let y=Y0;y<Y1;y++)for(let xx=X0;xx<X1;xx++){const p=(y*W+xx)*4;if(isBg(d[p],d[p+1],d[p+2],bg)&&flatAt(d,W,H,xx,y))m[y*W+xx]=1}}
-      for(let q=0;q<m.length;q++)if(m[q]){d[q*4]=0;d[q*4+1]=255;d[q*4+2]=255}x.putImageData(id2,0,0)}}
-  else if(src){c.width=400;c.height=src.height*400/src.width;x.drawImage(src,0,0,c.width,c.height);c._mode='full'}
-  else{c.width=0;return}
-  x.strokeStyle='#0f0';x.lineWidth=1;let X0=0,Y0=0,X1=c.width,Y1=c.height;
-  if(c._mode==='full'){X0=cal.x0*c.width;X1=cal.x1*c.width;Y0=cal.y0*c.height;Y1=cal.y1*c.height}
-  for(let k=0;k<=COLS;k++){const xx=X0+(X1-X0)*k/COLS;x.beginPath();x.moveTo(xx,Y0);x.lineTo(xx,Y1);x.stroke()}
-  for(let r=0;r<=ROWS;r++){const yy=Y0+(Y1-Y0)*r/ROWS;x.beginPath();x.moveTo(X0,yy);x.lineTo(X1,yy);x.stroke()}
-  if(c._mode==='crop'){x.font='14px sans-serif';const cw=c.width/COLS,ch=c.height/ROWS;c._im.codes.forEach((cd,k)=>{x.fillStyle='rgba(0,0,0,.55)';x.fillRect(k%COLS*cw,Math.floor(k/COLS)*ch,16,16);x.fillStyle='#fff';x.fillText(cd,k%COLS*cw+3,Math.floor(k/COLS)*ch+13)})}}
-$('calib').onclick=e=>{const c=$('calib');if(c._pick){const r=c.getBoundingClientRect(),X=Math.floor((e.clientX-r.left)*c.width/r.width),Y=Math.floor((e.clientY-r.top)*c.height/r.height),p=c.getContext('2d').getImageData(X,Y,1,1).data;userBg.push([p[0],p[1],p[2]]);c._pick=false;bgUI();return}if(c._mode!=='crop')return;const r=c.getBoundingClientRect();
-  const k=Math.floor((e.clientX-r.left)/r.width*COLS),rr=Math.floor((e.clientY-r.top)/r.height*ROWS);const i=rr*COLS+k;
-  protos.push({c:labCode,f:c._im.feats[i],src:c._im.id,i,fv:FEATURE_VERSION});saveProtos()};
-$('undoProto').onclick=()=>{protos.pop();saveProtos()};
-$('resetP').onclick=()=>{if(confirm('清除所有原型？')){protos=[];saveProtos()}};
-function saveProtos(){localStorage.setItem('protos',JSON.stringify(protos));const cnt={};protos.forEach(p=>cnt[p.c]=(cnt[p.c]||0)+1);
-  $('protoInfo').textContent='原型數：'+(CODES.map(c=>cnt[c[0]]?`${c[1]}${cnt[c[0]]}`:'').filter(Boolean).join(' ')||'0');reclassAll();drawCalib()}
-function dl(name,obj){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj)],{type:'application/json'}));a.download=name;a.click()}
-$('expP').onclick=()=>dl('treasure-protos.json',{cal,calMap,protos});
-$('expG').onclick=()=>dl('treasure-grids.json',images.map(im=>({name:im.name,grid:im.codes.join('')})));
-$('impP').onchange=async e=>{const o=JSON.parse(await e.target.files[0].text());if(o.calMap){calMap=o.calMap;localStorage.setItem('calMap',JSON.stringify(calMap))}if(o.cal){cal=o.cal;saveCal();['x0','x1','y0','y1'].forEach(k=>$('c'+k).value=cal[k])}
-  if(o.protos)protos=o.protos;saveProtos();alert('已匯入。若校正值改變，請清除圖庫後重新匯入。')};
-const sizes=new Set(['868x1886']);
-function fillSizes(){images.forEach(im=>im.size&&sizes.add(im.size));Object.keys(calMap).forEach(k=>sizes.add(k));
-  $('sizeSel').innerHTML=[...sizes].map(z=>`<option ${z===calSize?'selected':''}>${z}</option>`).join('')}
-$('sizeSel').onchange=()=>{calSize=$('sizeSel').value;cal={...(calMap[calSize]||DEF)};['x0','x1','y0','y1'].forEach(k=>$('c'+k).value=cal[k]);drawCalib()};
-$('calFile').onclick=()=>{pick.onchange=async()=>{const f=pick.files[0];if(!f)return;const img=await loadImg(f);sampleCtx=imgCtx(img);
-  calSize=img.naturalWidth+'x'+img.naturalHeight;sizes.add(calSize);cal={...calFor(img.naturalWidth,img.naturalHeight)};saveCal();fillSizes();['x0','x1','y0','y1'].forEach(k=>$('c'+k).value=cal[k]);$('sampleSel').value='';drawCalib()};pick.click()};
-// ---------- migrate old features
-function loadUrl(u){return new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=u})}
-async function migrate(){const old=images.filter(im=>im.fv!==FEATURE_VERSION);let n=0;
-  for(const im of old){try{const i=await loadUrl(im.big);const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);
-      im.feats=boardFeatures(c);im.fv=FEATURE_VERSION;await dbPut(im)}catch(e){console.warn(e)}
-    n++;$('bar').style.width=(n/old.length*100)+'%';$('status').textContent=`特徵更新中 ${n}/${old.length}`;if(n%5===0)await new Promise(r=>setTimeout(r,0))}
-  let lost=0;protos=protos.map(p=>{if(p.fv===FEATURE_VERSION)return p;const im=images.find(x=>x.id===p.src);if(!im){lost++;return null}return {...p,f:im.feats[p.i],fv:FEATURE_VERSION}}).filter(Boolean);
-  localStorage.setItem('protos',JSON.stringify(protos));if(lost)alert(`有 ${lost} 個原型找不到來源圖，已移除，請重新標記。`)}
+:root{
+  --bg:#0f172a;--panel:#1e293b;--panel2:#0b1220;--border:#334155;
+  --text:#f1f5f9;--muted:#94a3b8;--accent:#f59e0b;--green:#22c55e;--red:#ef4444;--blue:#38bdf8;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;line-height:1.4}
+.wrap{max-width:1180px;margin:0 auto;padding:12px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+h1{margin:0;font-size:1.25rem;display:flex;align-items:center;gap:8px}
+.badge{font-size:.75rem;padding:2px 8px;border-radius:999px;background:#334155;color:#e2e8f0;font-weight:600}
+.badge.ok{background:#14532d;color:#86efac}
+.badge.warn{background:#78350f;color:#fde68a}
+.badge.info{background:#0c4a6e;color:#7dd3fc}
+.status{font-size:.82rem;color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(300px,460px) 1fr;gap:14px;align-items:start}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px}
+.card h2{margin:0 0 8px;font-size:1rem;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 
-// ---------- user background colours
-function hex(c){return '#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}
-function bgUI(){localStorage.setItem('userBg',JSON.stringify(userBg));$('bgMode').textContent=userBg.length?'自選':'自動判斷';
-  $('bgSw').innerHTML=userBg.map((c,i)=>`<span data-i="${i}" title="點一下移除" style="display:inline-block;width:16px;height:16px;border:1px solid #fff;vertical-align:middle;margin-left:2px;cursor:pointer;background:${hex(c)}"></span>`).join('');
-  $('bgEye').style.background=$('calib')._pick?'#7c3aed':'';const pend='3|'+bgKey()!==FEATURE_VERSION;$('bgApply').style.background=pend?'#ca8a04':''}
-document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{userBg=BG_PRE[b.dataset.pre].map(c=>[...c]);bgUI()});
-$('bgAdd').onclick=()=>{const v=$('bgPick').value;userBg.push([1,3,5].map(i=>parseInt(v.slice(i,i+2),16)));bgUI()};
-$('bgSw').onclick=e=>{const i=e.target.dataset.i;if(i!=null){userBg.splice(+i,1);bgUI()}};
-$('bgAuto').onclick=()=>{userBg=[];bgUI()};
-$('bgEye').onclick=()=>{const c=$('calib');if(!$('sampleSel').value){if(images.length){$('sampleSel').value=images[0].id}else{alert('請先匯入圖片');return}}c._pick=!c._pick;c.closest('details').open=true;drawCalib();c.scrollIntoView();bgUI()};
-$('bgApply').onclick=async()=>{FEATURE_VERSION='3|'+bgKey();bgUI();await migrate();reclassAll();drawCalib();$('status').textContent=`圖庫共 ${images.length} 張（底色：${userBg.length?'自選':'自動'}）`};
-bgUI();
-// ---------- init
-(async()=>{markLab();renderBoard();await openDb();images=await dbAll();fillSizes();await migrate();reclassAll();fillSamples();saveProtos();$('status').textContent=`圖庫共 ${images.length} 張`})();
-</script></body></html>
+.rec-bar{background:linear-gradient(90deg,#451a03,#78350f);border:1px solid #f59e0b;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:.86rem;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.rec-bar strong{color:#fde68a}
+.rec-bar.found{background:linear-gradient(90deg,#052e16,#14532d);border-color:#22c55e}
+.rec-bar.found strong{color:#86efac}
+
+.palette{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px}
+.pbtn{border:2px solid var(--border);background:var(--panel2);color:var(--text);border-radius:8px;padding:6px 2px;cursor:pointer;font-size:.78rem;display:flex;flex-direction:column;align-items:center;gap:1px;transition:.12s}
+.pbtn .ic{font-size:1.15rem;line-height:1.1}
+.pbtn.active{border-color:var(--accent);background:#3b2708;box-shadow:0 0 0 1px var(--accent)}
+.pbtn:hover{border-color:#64748b}
+
+.board-wrap{position:relative;user-select:none}
+.col-hdr{display:grid;grid-template-columns:22px repeat(10,1fr);gap:2px;margin-bottom:2px;font-size:.68rem;color:var(--muted);text-align:center}
+.board-rows{display:flex;flex-direction:column;gap:2px}
+.brow{display:grid;grid-template-columns:22px repeat(10,1fr);gap:2px;align-items:center}
+.rlbl{font-size:.68rem;color:var(--muted);text-align:right;padding-right:3px}
+.cell{aspect-ratio:1/1;border-radius:5px;border:1px solid #334155;background:#162033;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;font-size:clamp(13px,3.4vw,20px);transition:transform .08s,border-color .1s}
+.cell:active{transform:scale(.94)}
+.cell.alt{background:#1c2940}
+.cell.marked{border-color:#94a3b8}
+.cell .prob{position:absolute;bottom:1px;right:2px;font-size:9px;font-weight:700;color:#fde68a;text-shadow:0 1px 2px #000;pointer-events:none;line-height:1}
+.cell.best-chest{border:2px solid #fbbf24!important;box-shadow:0 0 10px rgba(251,191,36,.75),inset 0 0 6px rgba(251,191,36,.45);animation:pulse 1.4s infinite}
+.cell.best-chest::after{content:"★";position:absolute;top:0;left:2px;font-size:10px;color:#fef08a;text-shadow:0 1px 2px #000}
+.cell.chest-zone{outline:2px dashed #fbbf24;outline-offset:-2px}
+@keyframes pulse{0%,100%{box-shadow:0 0 8px rgba(251,191,36,.7)}50%{box-shadow:0 0 16px rgba(251,191,36,1)}}
+
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.btn{background:#334155;color:var(--text);border:1px solid #475569;border-radius:7px;padding:6px 10px;font-size:.8rem;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.btn:hover{background:#475569}
+.btn.primary{background:#b45309;border-color:#f59e0b;color:#fff}
+.btn.primary:hover{background:#d97706}
+.btn.danger{background:#7f1d1d;border-color:#ef4444}
+.btn.sm{padding:4px 8px;font-size:.75rem}
+.shift-box{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:8px;padding:8px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;font-size:.78rem}
+.shift-box label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:#cbd5e1}
+select,input[type=range]{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 6px;font-size:.8rem}
+
+.cand-list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;padding-right:2px}
+.cand{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;transition:.1s}
+.cand:hover{border-color:#64748b}
+.cand.sel{border-color:var(--accent);background:#251d0d}
+.cand-name{font-weight:600;font-size:.84rem}
+.cand-meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:.74rem}
+.mis-list{font-size:.72rem;color:#fca5a5;width:100%}
+
+.pv-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;max-width:380px;margin:8px auto}
+.pv-cell{aspect-ratio:1/1;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:clamp(11px,2.8vw,17px);position:relative}
+.pv-cell.match{outline:2.5px solid var(--green);outline-offset:-2.5px}
+.pv-cell.miss{outline:2.5px solid var(--red);outline-offset:-2.5px}
+.pv-cell.chest-hl{box-shadow:inset 0 0 0 2px #fbbf24}
+.pv-canvas-wrap{text-align:center;margin-top:8px}
+.pv-canvas-wrap canvas{max-width:100%;border-radius:8px;border:1px solid var(--border)}
+.upload-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:.78rem;color:var(--muted)}
+.file-lbl{background:#334155;color:#fff;padding:5px 9px;border-radius:6px;cursor:pointer;border:1px solid #475569}
+.file-lbl:hover{background:#475569}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🏴‍☠️ 聯盟寶藏助手 <span class="badge ok">v7 預編高精度</span></h1>
+      <div id="status" class="status">正在載入預編代號表…</div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn sm" id="btnUndo" title="復原上一步">↩️ 復原</button>
+      <button class="btn sm danger" id="btnClear">🗑️ 清空盤面</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="card">
+      <div id="recBar" class="rec-bar">
+        <span id="recText">🎁 載入後將自動計算「找第一個寶箱」最推薦翻開格</span>
+        <button class="btn sm primary" id="btnJumpBest" style="display:none">跳至推薦格</button>
+      </div>
+
+      <div class="palette" id="palette"></div>
+
+      <div class="board-wrap">
+        <div class="col-hdr"><div></div><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div></div>
+        <div class="board-rows" id="board"></div>
+      </div>
+
+      <div class="shift-box">
+        <span style="font-weight:600;color:#e2e8f0">🧭 位置校正：</span>
+        <button class="btn sm" id="shUp" title="整體上移 1 格">⬆️ 上</button>
+        <button class="btn sm" id="shDn" title="整體下移 1 格">⬇️ 下</button>
+        <button class="btn sm" id="shLt" title="整體左移 1 格">⬅️ 左</button>
+        <button class="btn sm" id="shRt" title="整體右移 1 格">➡️ 右</button>
+        <label style="margin-left:auto"><input type="checkbox" id="chkAutoShift" checked> 自動偏移校正 (±1格)</label>
+      </div>
+
+      <div class="tools">
+        <label style="font-size:.8rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer">
+          <input type="checkbox" id="chkChestHeat" checked> 🎁 顯示寶箱熱區與推薦格
+        </label>
+        <span id="markCount" class="status" style="margin-left:auto">已標記 0 格</span>
+      </div>
+
+      <div class="upload-row">
+        <span>本地原圖對照（選用）：</span>
+        <label class="file-lbl">📂 匯入資料夾<input type="file" id="folder" webkitdirectory multiple></label>
+        <label class="file-lbl">🖼️ 選取圖片<input type="file" id="files" multiple accept="image/*"></label>
+        <span id="localStatus"></span>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="card">
+        <h2>
+          <span>🔍 候選解答圖 <span id="candCount" class="badge">0</span></span>
+          <div style="display:flex;gap:6px;align-items:center;font-weight:400;font-size:.78rem">
+            <span>容錯：</span>
+            <select id="tolMode">
+              <option value="auto" selected>自動容錯排序 (推薦)</option>
+              <option value="0">嚴格 (0 格誤差)</option>
+              <option value="1">容許 1 格誤差</option>
+              <option value="2">容許 2 格誤差</option>
+              <option value="3">容許 3 格誤差</option>
+            </select>
+          </div>
+        </h2>
+        <div id="candHint" class="status" style="margin-bottom:6px">點擊左側棋盤標記翻出的圖示，右側會即時依吻合度排序。</div>
+        <div id="candList" class="cand-list"></div>
+      </div>
+
+      <div class="card" id="pvCard">
+        <h2>
+          <span id="pvName">尚未選取候選圖</span>
+          <button class="btn sm primary" id="btnApplyShift" style="display:none">套用此偏移校正</button>
+        </h2>
+        <div id="pvInfo" class="status" style="margin-bottom:6px"></div>
+        <div id="pvGrid" class="pv-grid"></div>
+        <div id="pvImgCtl" style="display:none;margin-top:8px;font-size:.8rem;align-items:center;gap:8px;justify-content:center">
+          <span>標記透明度：</span>
+          <input type="range" id="op" min="0" max="1" step="0.05" value="0.75">
+        </div>
+        <div class="pv-canvas-wrap"><canvas id="pv" width="0" height="0"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const TYPES=[
+  {k:'C',ic:'🎁',name:'寶箱',col:'#d97706'},
+  {k:'W',ic:'👑',name:'皇冠',col:'#eab308'},
+  {k:'A',ic:'🏹',name:'箭矢',col:'#f97316'},
+  {k:'K',ic:'🗝️',name:'鑰匙',col:'#38bdf8'},
+  {k:'G',ic:'🎲',name:'骰子',col:'#4ade80'},
+  {k:'H',ic:'⚓',name:'錨',col:'#c084fc'},
+  {k:'B',ic:'🎯',name:'弓',col:'#f472b6'},
+  {k:'E',ic:'⬜',name:'空白',col:'#475569'},
+  {k:'?',ic:'🧹',name:'清除',col:'#334155'},
+];
+const ICON=Object.fromEntries(TYPES.map(t=>[t.k,t.ic]));
+const NAME=Object.fromEntries(TYPES.map(t=>[t.k,t.name]));
+const COL=Object.fromEntries(TYPES.map(t=>[t.k,t.col]));
+
+let DATA={version:7,codes:{},flags:{},grids:{}};
+let LIST=[];
+let board=Array(120).fill('?');
+let historyStack=[];
+let curTool='C';
+let results=[];
+let selIdx=0;
+let localFiles={};
+let chestProbs=Array(120).fill(0);
+let bestChestCell=-1;
+let chestZoneSet=new Set();
+
+function pushHistory(){
+  historyStack.push(board.slice());
+  if(historyStack.length>40) historyStack.shift();
+}
+
+function renderPalette(){
+  $('palette').innerHTML=TYPES.map(t=>
+    '<button class="pbtn'+(curTool===t.k?' active':'')+'" data-k="'+t.k+'">'+
+      '<span class="ic">'+t.ic+'</span><span>'+t.name+'</span>'+
+    '</button>'
+  ).join('');
+  $('palette').querySelectorAll('.pbtn').forEach(b=>{
+    b.onclick=()=>{curTool=b.dataset.k;renderPalette()};
+  });
+}
+
+function scoreCandidate(code, brd, autoShift){
+  const marked=[];
+  for(let i=0;i<120;i++) if(brd[i]!=='?') marked.push([Math.floor(i/10), i%10, brd[i]]);
+  if(marked.length===0) return {mis:0, matched:0, known:0, dr:0, dq:0, isZero:0, misCells:[]};
+
+  const shifts=autoShift
+    ? [[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]
+    : [[0,0]];
+
+  let best=null;
+  for(const [dr,dq] of shifts){
+    let mis=0, matched=0, known=0;
+    const misCells=[];
+    for(const [r,q,val] of marked){
+      const nr=r+dr, nq=q+dq;
+      if(nr<0||nr>=12||nq<0||nq>=10){ mis++; misCells.push('R'+(r+1)+'C'+(q+1)+'(越界)'); continue; }
+      const ch=code[nr*10+nq];
+      if(ch==='?') continue;
+      known++;
+      if(ch===val) matched++;
+      else { mis++; misCells.push('R'+(r+1)+'C'+(q+1)); }
+    }
+    const isZero=(dr===0&&dq===0)?0:1;
+    if(!best || mis<best.mis || (mis===best.mis && isZero<best.isZero) || (mis===best.mis && isZero===best.isZero && matched>best.matched)){
+      best={mis, matched, known, dr, dq, isZero, misCells};
+    }
+    if(mis===0 && isZero===0) break;
+  }
+  return best;
+}
+
+function shiftLabel(dr,dq){
+  if(dr===0&&dq===0) return '';
+  const parts=[];
+  if(dr<0) parts.push('上'+(-dr));
+  if(dr>0) parts.push('下'+dr);
+  if(dq<0) parts.push('左'+(-dq));
+  if(dq>0) parts.push('右'+dq);
+  return '建議平移('+parts.join('')+')';
+}
+
+function computeFilter(){
+  const autoShift=$('chkAutoShift').checked;
+  const tolMode=$('tolMode').value;
+  const markedCount=board.filter(x=>x!=='?').length;
+  $('markCount').textContent='已標記 '+markedCount+' 格';
+
+  const scored=[];
+  for(const f of LIST){
+    const s=scoreCandidate(DATA.codes[f], board, autoShift);
+    scored.push(Object.assign({file:f}, s));
+  }
+  scored.sort((a,b)=>{
+    if(a.mis!==b.mis) return a.mis-b.mis;
+    if(b.matched!==a.matched) return b.matched-a.matched;
+    if(a.isZero!==b.isZero) return a.isZero-b.isZero;
+    const fa=DATA.flags[a.file]?1:0, fb=DATA.flags[b.file]?1:0;
+    if(fa!==fb) return fa-fb;
+    return a.file.localeCompare(b.file);
+  });
+
+  let maxMis;
+  if(tolMode==='auto'){
+    const minMis=scored.length?scored[0].mis:0;
+    maxMis=Math.min(3, minMis===0 ? (scored.filter(x=>x.mis===0).length<=3 && markedCount>=4 ? 1 : 0) : Math.max(minMis+1, 2));
+    if(markedCount===0) maxMis=0;
+  } else {
+    maxMis=parseInt(tolMode,10);
+  }
+
+  results=scored.filter(x=>x.mis<=maxMis);
+  if(results.length===0 && scored.length>0 && tolMode==='auto'){
+    results=scored.slice(0,5);
+  }
+
+  const minM=results.length?results[0].mis:0;
+  const pool=results.filter(x=>x.mis===minM);
+  chestProbs=Array(120).fill(0);
+  chestZoneSet=new Set();
+  bestChestCell=-1;
+
+  const hasChestMarked=board.some(x=>x==='C');
+
+  if(pool.length>0){
+    const counts=Array(120).fill(0);
+    const validN=Array(120).fill(0);
+    const symMaps=Array.from({length:120},()=>({}));
+    for(const item of pool){
+      const code=DATA.codes[item.file];
+      for(let r=0;r<12;r++){
+        for(let q=0;q<10;q++){
+          const idx=r*10+q;
+          const nr=r+item.dr, nq=q+item.dq;
+          if(nr<0||nr>=12||nq<0||nq>=10) continue;
+          const ch=code[nr*10+nq];
+          if(ch==='?') continue;
+          validN[idx]++;
+          if(ch==='C') counts[idx]++;
+          symMaps[idx][ch]=(symMaps[idx][ch]||0)+1;
+        }
+      }
+    }
+    let bestScore=-1;
+    for(let i=0;i<120;i++){
+      chestProbs[i]=validN[i]>0 ? counts[i]/validN[i] : 0;
+      if(board[i]==='?'){
+        let ent=0;
+        const n=validN[i]||1;
+        for(const k in symMaps[i]){ const p=symMaps[i][k]/n; ent-=p*Math.log2(p); }
+        const sc=chestProbs[i]*100 + ent*0.5;
+        if(chestProbs[i]>0 && sc>bestScore){
+          bestScore=sc; bestChestCell=i;
+        }
+      }
+    }
+    if(hasChestMarked){
+      for(let i=0;i<120;i++){
+        if(chestProbs[i]>=0.5) chestZoneSet.add(i);
+      }
+    }
+  }
+
+  if(selIdx>=results.length) selIdx=0;
+  renderRecBar(pool.length, hasChestMarked);
+  renderBoard();
+  renderCandList();
+  renderPreview();
+}
+
+function renderRecBar(poolSize, hasChestMarked){
+  const bar=$('recBar'), txt=$('recText'), btn=$('btnJumpBest');
+  if(!LIST.length){ txt.textContent='載入中…'; return; }
+  if(hasChestMarked){
+    bar.classList.add('found');
+    const cCells=[...chestZoneSet].filter(i=>board[i]!=='C').map(i=>'R'+(Math.floor(i/10)+1)+'C'+(i%10+1));
+    if(cCells.length){
+      txt.innerHTML='🎉 <strong>已找到寶箱！</strong>依前 '+poolSize+' 張最佳候選，其餘高機率寶箱格：<strong>'+cCells.slice(0,8).join('、')+'</strong>'+(cCells.length>8?'…':'');
+    } else if(bestChestCell>=0){
+      const r=Math.floor(bestChestCell/10)+1, q=bestChestCell%10+1;
+      txt.innerHTML='🎉 <strong>已標記寶箱！</strong>下一個最高寶箱機率格：<strong>第 '+r+' 列第 '+q+' 欄（'+Math.round(chestProbs[bestChestCell]*100)+'%）</strong>';
+    } else {
+      txt.innerHTML='🎉 <strong>已鎖定寶箱位置！</strong>（共 '+poolSize+' 張最佳候選）';
+    }
+    btn.style.display='none';
+  } else {
+    bar.classList.remove('found');
+    if(bestChestCell>=0){
+      const r=Math.floor(bestChestCell/10)+1, q=bestChestCell%10+1, pct=(chestProbs[bestChestCell]*100).toFixed(1);
+      txt.innerHTML='🎁 <strong>找第一個寶箱推薦：</strong>先翻 <strong>第 '+r+' 列第 '+q+' 欄 (R'+r+'C'+q+')</strong>，出現寶箱機率 <strong>'+pct+'%</strong>（依 '+poolSize+' 張候選）';
+      btn.style.display='';
+      btn.onclick=()=>{
+        const el=document.querySelector('.cell[data-i="'+bestChestCell+'"]');
+        if(el) el.scrollIntoView({behavior:'smooth',block:'center'});
+      };
+    } else {
+      txt.textContent='目前候選圖中沒有未標記的寶箱格。';
+      btn.style.display='none';
+    }
+  }
+}
+
+function renderBoard(){
+  const showHeat=$('chkChestHeat').checked;
+  let html='';
+  for(let r=0;r<12;r++){
+    html+='<div class="brow"><div class="rlbl">'+(r+1)+'</div>';
+    for(let q=0;q<10;q++){
+      const i=r*10+q;
+      const v=board[i];
+      const alt=(r+q)%2?' alt':'';
+      let style='';
+      let cls='cell'+alt;
+      let inner='';
+      if(v!=='?'){
+        cls+=' marked';
+        style='background:'+COL[v]+'55;border-color:'+COL[v];
+        inner=v==='E'?'·':ICON[v];
+      } else if(showHeat){
+        const p=chestProbs[i];
+        if(p>0.05){
+          const alpha=Math.min(0.65, p*0.72).toFixed(2);
+          style='background:rgba(245,158,11,'+alpha+')';
+        }
+        if(i===bestChestCell) cls+=' best-chest';
+        if(chestZoneSet.has(i)) cls+=' chest-zone';
+        if(p>=0.18 || i===bestChestCell){
+          inner='<span class="prob">'+Math.round(p*100)+'%</span>';
+        }
+      }
+      html+='<div class="'+cls+'" data-i="'+i+'" style="'+style+'" title="R'+(r+1)+'C'+(q+1)+(v!=='?'?' '+NAME[v]:'')+' (寶箱機率 '+Math.round(chestProbs[i]*100)+'%)">'+inner+'</div>';
+    }
+    html+='</div>';
+  }
+  $('board').innerHTML=html;
+  $('board').querySelectorAll('.cell').forEach(el=>{
+    el.onclick=()=>{
+      const i=+el.dataset.i;
+      pushHistory();
+      board[i]=(board[i]===curTool)?'?':curTool;
+      computeFilter();
+    };
+  });
+}
+
+function renderCandList(){
+  const exactN=results.filter(x=>x.mis===0).length;
+  $('candCount').textContent=results.length+' 張'+(exactN>0?'（完全吻合 '+exactN+'）':'');
+  if(results.length===0){
+    $('candHint').textContent='沒有符合條件的候選圖，建議改用「自動容錯排序」或開啟「自動偏移校正」。';
+    $('candList').innerHTML='';
+    return;
+  }
+  const top=results[0];
+  if(board.every(x=>x==='?')){
+    $('candHint').textContent='共 '+LIST.length+' 張預編圖。先照上方推薦格翻開，再點對應格子標記圖示。';
+  } else if(top.mis===0 && exactN===1){
+    $('candHint').textContent='✅ 已唯一鎖定解答圖：'+top.file+(top.dr||top.dq?'（自動偵測'+shiftLabel(top.dr,top.dq)+'）':'');
+  } else if(top.mis===0){
+    $('candHint').textContent='完全吻合 '+exactN+' 張（依吻合度排序，點選可看完整盤面）。';
+  } else {
+    $('candHint').textContent='無 0 誤差圖，已自動啟用容錯排序（最接近差 '+top.mis+' 格）。';
+  }
+
+  const show=results.slice(0,50);
+  $('candList').innerHTML=show.map((item,idx)=>{
+    const fl=DATA.flags[item.file];
+    const sh=shiftLabel(item.dr, item.dq);
+    const misBadge=item.mis===0
+      ? '<span class="badge ok">完全吻合</span>'
+      : '<span class="badge warn">差 '+item.mis+' 格</span>';
+    const shBadge=sh?'<span class="badge info">🧭 '+sh+'</span>':'';
+    const flBadge=fl?'<span class="badge" title="'+fl.join('、')+'">⚠️ '+fl[0]+'</span>':'';
+    const misHtml=item.misCells.length?'<div class="mis-list">不符格：'+item.misCells.slice(0,6).join('、')+(item.misCells.length>6?'…':'')+'</div>':'';
+    return '<div class="cand'+(idx===selIdx?' sel':'')+'" data-idx="'+idx+'">'+
+      '<span class="cand-name">#'+(idx+1)+' '+item.file+'</span>'+
+      '<span class="cand-meta">'+misBadge+shBadge+flBadge+'</span>'+
+      misHtml+
+    '</div>';
+  }).join('');
+  $('candList').querySelectorAll('.cand').forEach(el=>{
+    el.onclick=()=>{selIdx=+el.dataset.idx;renderCandList();renderPreview()};
+  });
+}
+
+function renderPreview(){
+  const item=results[selIdx];
+  if(!item){
+    $('pvName').textContent='尚未選取候選圖';
+    $('pvInfo').textContent='';
+    $('pvGrid').innerHTML='';
+    $('btnApplyShift').style.display='none';
+    $('pvImgCtl').style.display='none';
+    $('pv').width=0;
+    return;
+  }
+  const f=item.file, code=DATA.codes[f], fl=DATA.flags[f];
+  const sh=shiftLabel(item.dr, item.dq);
+  $('pvName').innerHTML=f+(fl?' <span class="badge warn">⚠️ '+fl.join('、')+'</span>':'');
+  $('pvInfo').textContent=item.mis===0
+    ? '吻合 '+item.matched+' 格'+(sh?'｜'+sh:'')
+    : '吻合 '+item.matched+' 格、差 '+item.mis+' 格'+(sh?'｜'+sh:'');
+
+  if(item.dr!==0 || item.dq!==0){
+    $('btnApplyShift').style.display='';
+    $('btnApplyShift').onclick=()=>{
+      pushHistory();
+      shiftBoard(item.dr, item.dq);
+    };
+  } else {
+    $('btnApplyShift').style.display='none';
+  }
+
+  $('pvGrid').innerHTML=[...code].map((c,k)=>{
+    const r=Math.floor(k/10), q=k%10;
+    const br=r-item.dr, bq=q-item.dq;
+    const b=(br>=0&&br<12&&bq>=0&&bq<10)?board[br*10+bq]:'?';
+    let cls='pv-cell';
+    if(c==='C') cls+=' chest-hl';
+    if(b!=='?' && c!=='?') cls+=(b===c?' match':' miss');
+    const bg=c==='?'?'#7c2d12':(COL[c]+'55');
+    const txt=c==='E'?'':(c==='?'?'?':ICON[c]);
+    return '<div class="'+cls+'" style="background:'+bg+'" title="R'+(r+1)+'C'+(q+1)+' '+(c==='?'?'原圖未開':NAME[c])+'">'+txt+'</div>';
+  }).join('');
+
+  const file=localFiles[f], cv=$('pv');
+  if(!file || !DATA.grids[f]){
+    cv.width=0; $('pvImgCtl').style.display='none'; return;
+  }
+  $('pvImgCtl').style.display='flex';
+  const u=URL.createObjectURL(file), img=new Image();
+  img.onload=()=>{
+    const [x,y,s]=DATA.grids[f];
+    const sc=Math.min(1, 480/(10*s));
+    cv.width=Math.round(10*s*sc); cv.height=Math.round(12*s*sc);
+    const g=cv.getContext('2d');
+    g.drawImage(img, x, y, 10*s, 12*s, 0, 0, cv.width, cv.height);
+    const cs=s*sc;
+    g.globalAlpha=+$('op').value; g.lineWidth=3;
+    for(let k=0;k<120;k++){
+      const r=Math.floor(k/10), q=k%10;
+      const br=r-item.dr, bq=q-item.dq;
+      const b=(br>=0&&br<12&&bq>=0&&bq<10)?board[br*10+bq]:'?';
+      if(b==='?') continue;
+      g.strokeStyle=code[k]===b?'#22c55e':'#ef4444';
+      g.strokeRect(q*cs+2, r*cs+2, cs-4, cs-4);
+    }
+    g.globalAlpha=1; URL.revokeObjectURL(u);
+  };
+  img.src=u;
+}
+
+function shiftBoard(dr, dq){
+  const next=Array(120).fill('?');
+  for(let r=0;r<12;r++){
+    for(let q=0;q<10;q++){
+      const nr=r+dr, nq=q+dq;
+      if(nr>=0&&nr<12&&nq>=0&&nq<10) next[nr*10+nq]=board[r*10+q];
+    }
+  }
+  board=next;
+  computeFilter();
+}
+
+$('shUp').onclick=()=>{pushHistory();shiftBoard(-1,0)};
+$('shDn').onclick=()=>{pushHistory();shiftBoard(1,0)};
+$('shLt').onclick=()=>{pushHistory();shiftBoard(0,-1)};
+$('shRt').onclick=()=>{pushHistory();shiftBoard(0,1)};
+$('chkAutoShift').onchange=computeFilter;
+$('chkChestHeat').onchange=renderBoard;
+$('tolMode').onchange=computeFilter;
+$('op').oninput=renderPreview;
+$('btnClear').onclick=()=>{pushHistory();board=Array(120).fill('?');selIdx=0;computeFilter()};
+$('btnUndo').onclick=()=>{if(historyStack.length){board=historyStack.pop();computeFilter()}};
+
+function addLocal(list){
+  let n=0;
+  for(const f of list){ if(DATA.codes[f.name]){ localFiles[f.name]=f; n++; } }
+  $('localStatus').textContent='已對應本機原圖 '+Object.keys(localFiles).length+' 張';
+  renderPreview();
+}
+$('folder').onchange=e=>addLocal(e.target.files);
+$('files').onchange=e=>addLocal(e.target.files);
+
+window.__TREASURE_APP__={
+  getData:()=>DATA,
+  setBoard:(arr)=>{board=arr.slice();selIdx=0;computeFilter();return results},
+  getResults:()=>results,
+  getBestChestCell:()=>({cell:bestChestCell, prob:bestChestCell>=0?chestProbs[bestChestCell]:0}),
+  shiftBoard:(dr,dq)=>{shiftBoard(dr,dq);return results},
+  setOptions:(opts)=>{
+    if(opts.tolMode!==undefined) $('tolMode').value=opts.tolMode;
+    if(opts.autoShift!==undefined) $('chkAutoShift').checked=opts.autoShift;
+    if(opts.chestHeat!==undefined) $('chkChestHeat').checked=opts.chestHeat;
+    computeFilter();
+  }
+};
+
+renderPalette();
+renderBoard();
+fetch('codes.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(j=>{
+  DATA=j; DATA.flags=j.flags||{}; DATA.grids=j.grids||{};
+  LIST=Object.keys(j.codes).sort();
+  const cleanN=LIST.filter(f=>!DATA.flags[f]).length;
+  const unkN=LIST.filter(f=>(DATA.flags[f]||[]).some(x=>x.startsWith('未全開'))).length;
+  $('status').textContent='已載入 '+LIST.length+' 張預編解答（v'+(j.version||7)+'｜'+cleanN+' 張全開無警告｜'+unkN+' 張含未開格）— 免校正直接查';
+  computeFilter();
+}).catch(e=>{
+  $('status').textContent='無法載入 codes.json：'+e;
+});
+</script>
+</body>
+</html>
