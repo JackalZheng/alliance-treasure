@@ -56,6 +56,7 @@ img.gicon.inl{display:inline-block;width:1.25em;height:1.25em;vertical-align:-0.
 .cell.best-chest{border:2px solid #fbbf24!important;box-shadow:0 0 10px rgba(251,191,36,.75),inset 0 0 6px rgba(251,191,36,.45);animation:pulse 1.4s infinite}
 .cell.best-chest::after{content:"★";position:absolute;top:0;left:2px;font-size:10px;color:#fef08a;text-shadow:0 1px 2px #000}
 .cell.chest-zone{outline:2px dashed #fbbf24;outline-offset:-2px}
+.cell .prob.crown{color:#fef9c3}
 @keyframes pulse{0%,100%{box-shadow:0 0 8px rgba(251,191,36,.7)}50%{box-shadow:0 0 16px rgba(251,191,36,1)}}
 
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
@@ -106,7 +107,7 @@ input[type=file]{display:none}
   <div class="layout">
     <div class="card">
       <div id="recBar" class="rec-bar">
-        <span id="recText"><img class="gicon inl" data-ic="C" alt="寶箱" draggable="false"> 載入後將自動計算「找第一個寶箱」最推薦翻開格</span>
+        <span id="recText"><img class="gicon inl" data-ic="W" alt="皇冠" draggable="false"> 載入後將自動計算皇冠機率最高的推薦翻開格</span>
         <button class="btn sm primary" id="btnJumpBest" style="display:none">跳至推薦格</button>
       </div>
 
@@ -127,8 +128,13 @@ input[type=file]{display:none}
       </div>
 
       <div class="tools">
-        <label style="font-size:.8rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer">
-          <input type="checkbox" id="chkChestHeat" checked> <img class="gicon inl" data-ic="C" alt="寶箱" draggable="false"> 顯示寶箱熱區與推薦格
+        <label style="font-size:.8rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="格子上的百分比與熱區顏色依此計算">
+          格子機率：
+          <select id="probMode">
+            <option value="W" selected>👑 皇冠機率</option>
+            <option value="C">寶箱機率（找第一個寶箱）</option>
+            <option value="off">不顯示</option>
+          </select>
         </label>
         <span id="markCount" class="status" style="margin-left:auto">已標記 0 格</span>
       </div>
@@ -218,6 +224,9 @@ let localFiles={};
 let chestProbs=Array(120).fill(0);
 let bestChestCell=-1;
 let chestZoneSet=new Set();
+let crownProbs=Array(120).fill(0);
+let bestCrownCell=-1;
+function probMode(){ const v=$('probMode').value; return v==='C'?'C':(v==='off'?'off':'W'); }
 
 function pushHistory(){
   historyStack.push(board.slice());
@@ -315,11 +324,15 @@ function computeFilter(){
   chestProbs=Array(120).fill(0);
   chestZoneSet=new Set();
   bestChestCell=-1;
+  crownProbs=Array(120).fill(0);
+  bestCrownCell=-1;
+  let bestCrownP=0, bestCrownEnt=-1;
 
   const hasChestMarked=board.some(x=>x==='C');
 
   if(pool.length>0){
     const counts=Array(120).fill(0);
+    const wcounts=Array(120).fill(0);
     const validN=Array(120).fill(0);
     const symMaps=Array.from({length:120},()=>({}));
     for(const item of pool){
@@ -333,6 +346,7 @@ function computeFilter(){
           if(ch==='?') continue;
           validN[idx]++;
           if(ch==='C') counts[idx]++;
+          if(ch==='W') wcounts[idx]++;
           symMaps[idx][ch]=(symMaps[idx][ch]||0)+1;
         }
       }
@@ -340,6 +354,7 @@ function computeFilter(){
     let bestScore=-1;
     for(let i=0;i<120;i++){
       chestProbs[i]=validN[i]>0 ? counts[i]/validN[i] : 0;
+      crownProbs[i]=validN[i]>0 ? wcounts[i]/validN[i] : 0;
       if(board[i]==='?'){
         let ent=0;
         const n=validN[i]||1;
@@ -347,6 +362,9 @@ function computeFilter(){
         const sc=chestProbs[i]*100 + ent*0.5;
         if(chestProbs[i]>0 && sc>bestScore){
           bestScore=sc; bestChestCell=i;
+        }
+        if(crownProbs[i]>bestCrownP || (crownProbs[i]===bestCrownP && crownProbs[i]>0 && ent>bestCrownEnt)){
+          bestCrownP=crownProbs[i]; bestCrownEnt=ent; bestCrownCell=i;
         }
       }
     }
@@ -367,6 +385,28 @@ function computeFilter(){
 function renderRecBar(poolSize, hasChestMarked){
   const bar=$('recBar'), txt=$('recText'), btn=$('btnJumpBest');
   if(!LIST.length){ txt.textContent='載入中…'; return; }
+  const mode=probMode();
+  const jumpTo=cell=>{
+    btn.style.display='';
+    btn.onclick=()=>{
+      const el=document.querySelector('.cell[data-i="'+cell+'"]');
+      if(el) el.scrollIntoView({behavior:'smooth',block:'center'});
+    };
+  };
+  if(mode!=='C'){
+    // 預設：皇冠機率
+    bar.classList.remove('found');
+    if(bestCrownCell>=0){
+      const r=Math.floor(bestCrownCell/10)+1, q=bestCrownCell%10+1, pct=(crownProbs[bestCrownCell]*100).toFixed(1);
+      const foundW=board.filter(x=>x==='W').length;
+      txt.innerHTML=inlIcon('W')+' <strong>皇冠機率推薦：</strong>第 <strong>'+r+' 列第 '+q+' 欄 (R'+r+'C'+q+')</strong> 出現皇冠機率最高 <strong>'+pct+'%</strong>（依 '+poolSize+' 張候選'+(foundW?'｜已標記皇冠 '+foundW+' 個':'')+'）';
+      jumpTo(bestCrownCell);
+    } else {
+      txt.textContent='目前候選圖中沒有未標記的皇冠格。';
+      btn.style.display='none';
+    }
+    return;
+  }
   if(hasChestMarked){
     bar.classList.add('found');
     const cCells=[...chestZoneSet].filter(i=>board[i]!=='C').map(i=>'R'+(Math.floor(i/10)+1)+'C'+(i%10+1));
@@ -384,11 +424,7 @@ function renderRecBar(poolSize, hasChestMarked){
     if(bestChestCell>=0){
       const r=Math.floor(bestChestCell/10)+1, q=bestChestCell%10+1, pct=(chestProbs[bestChestCell]*100).toFixed(1);
       txt.innerHTML=inlIcon('C')+' <strong>找第一個寶箱推薦：</strong>先翻 <strong>第 '+r+' 列第 '+q+' 欄 (R'+r+'C'+q+')</strong>，出現寶箱機率 <strong>'+pct+'%</strong>（依 '+poolSize+' 張候選）';
-      btn.style.display='';
-      btn.onclick=()=>{
-        const el=document.querySelector('.cell[data-i="'+bestChestCell+'"]');
-        if(el) el.scrollIntoView({behavior:'smooth',block:'center'});
-      };
+      jumpTo(bestChestCell);
     } else {
       txt.textContent='目前候選圖中沒有未標記的寶箱格。';
       btn.style.display='none';
@@ -396,8 +432,19 @@ function renderRecBar(poolSize, hasChestMarked){
   }
 }
 
+function fmtProb(p){
+  const r=Math.round(p*100);
+  return (r===0 && p>0) ? '<1%' : r+'%';
+}
+
 function renderBoard(){
-  const showHeat=$('chkChestHeat').checked;
+  const mode=probMode();
+  const showHeat=mode!=='off';
+  const isCrown=mode!=='C';
+  const probs=isCrown?crownProbs:chestProbs;
+  const bestCell=isCrown?bestCrownCell:bestChestCell;
+  let maxP=0;
+  if(isCrown) for(let i=0;i<120;i++) if(board[i]==='?' && probs[i]>maxP) maxP=probs[i];
   let html='';
   for(let r=0;r<12;r++){
     html+='<div class="brow"><div class="rlbl">'+(r+1)+'</div>';
@@ -413,18 +460,29 @@ function renderBoard(){
         style='background:'+COL[v]+'55;border-color:'+COL[v];
         inner=v==='E'?'·':ICON[v];
       } else if(showHeat){
-        const p=chestProbs[i];
-        if(p>0.05){
-          const alpha=Math.min(0.65, p*0.72).toFixed(2);
-          style='background:rgba(245,158,11,'+alpha+')';
-        }
-        if(i===bestChestCell) cls+=' best-chest';
-        if(chestZoneSet.has(i)) cls+=' chest-zone';
-        if(p>=0.18 || i===bestChestCell){
-          inner='<span class="prob">'+Math.round(p*100)+'%</span>';
+        const p=probs[i];
+        if(isCrown){
+          if(p>0 && maxP>0){
+            const alpha=(0.08+0.57*(p/maxP)).toFixed(2);
+            style='background:rgba(234,179,8,'+alpha+')';
+          }
+          if(i===bestCell) cls+=' best-chest';
+          inner='<span class="prob crown">'+fmtProb(p)+'</span>';
+        } else {
+          if(p>0.05){
+            const alpha=Math.min(0.65, p*0.72).toFixed(2);
+            style='background:rgba(245,158,11,'+alpha+')';
+          }
+          if(i===bestCell) cls+=' best-chest';
+          if(chestZoneSet.has(i)) cls+=' chest-zone';
+          if(p>=0.18 || i===bestCell){
+            inner='<span class="prob">'+Math.round(p*100)+'%</span>';
+          }
         }
       }
-      html+='<div class="'+cls+'" data-i="'+i+'" style="'+style+'" title="R'+(r+1)+'C'+(q+1)+(v!=='?'?' '+NAME[v]:'')+' (寶箱機率 '+Math.round(chestProbs[i]*100)+'%)">'+inner+'</div>';
+      const tip=isCrown ? '(皇冠機率 '+fmtProb(crownProbs[i])+'｜寶箱機率 '+Math.round(chestProbs[i]*100)+'%)'
+                        : '(寶箱機率 '+Math.round(chestProbs[i]*100)+'%｜皇冠機率 '+fmtProb(crownProbs[i])+')';
+      html+='<div class="'+cls+'" data-i="'+i+'" style="'+style+'" title="R'+(r+1)+'C'+(q+1)+(v!=='?'?' '+NAME[v]:'')+' '+tip+'">'+inner+'</div>';
     }
     html+='</div>';
   }
@@ -563,7 +621,7 @@ $('shDn').onclick=()=>{pushHistory();shiftBoard(1,0)};
 $('shLt').onclick=()=>{pushHistory();shiftBoard(0,-1)};
 $('shRt').onclick=()=>{pushHistory();shiftBoard(0,1)};
 $('chkAutoShift').onchange=computeFilter;
-$('chkChestHeat').onchange=renderBoard;
+$('probMode').onchange=computeFilter;
 $('tolMode').onchange=computeFilter;
 $('op').oninput=renderPreview;
 $('btnClear').onclick=()=>{pushHistory();board=Array(120).fill('?');selIdx=0;computeFilter()};
@@ -583,11 +641,16 @@ window.__TREASURE_APP__={
   setBoard:(arr)=>{board=arr.slice();selIdx=0;computeFilter();return results},
   getResults:()=>results,
   getBestChestCell:()=>({cell:bestChestCell, prob:bestChestCell>=0?chestProbs[bestChestCell]:0}),
+  getBestCrownCell:()=>({cell:bestCrownCell, prob:bestCrownCell>=0?crownProbs[bestCrownCell]:0}),
+  getCrownProbs:()=>crownProbs.slice(),
+  getChestProbs:()=>chestProbs.slice(),
+  getProbMode:()=>probMode(),
   shiftBoard:(dr,dq)=>{shiftBoard(dr,dq);return results},
   setOptions:(opts)=>{
     if(opts.tolMode!==undefined) $('tolMode').value=opts.tolMode;
     if(opts.autoShift!==undefined) $('chkAutoShift').checked=opts.autoShift;
-    if(opts.chestHeat!==undefined) $('chkChestHeat').checked=opts.chestHeat;
+    if(opts.chestHeat!==undefined) $('probMode').value=opts.chestHeat?'C':'off';
+    if(opts.probMode!==undefined) $('probMode').value=opts.probMode;
     computeFilter();
   }
 };
